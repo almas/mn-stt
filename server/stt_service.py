@@ -13,7 +13,7 @@ stt = Transcriber("ct2", device=os.environ.get("STT_DEVICE", "cuda"))
 @app.post("/transcribe")
 async def transcribe(req: Request):
     body = await req.body()
-    if len(body) > 12 << 20:
+    if len(body) > 64 << 20:  # blog post audio (~20 min at 22 kHz) is verified too
         return {"text": ""}
     try:
         x, sr = sf.read(io.BytesIO(body), dtype="float32", always_2d=True)
