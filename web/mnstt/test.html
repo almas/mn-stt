@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Яриаг бичвэр болгох — туршилт</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:20px auto;padding:0 14px}button{font:inherit;padding:10px 18px;border-radius:999px;border:1px solid #ccc;margin:4px 4px 4px 0}#rec.on{background:#d33;color:#fff;border-color:#d33}textarea{width:100%;font:inherit}pre{background:#f4f4f4;padding:10px;white-space:pre-wrap;font-size:13px}</style>
+<h2>Яриаг бичвэр болгох (туршилт)</h2>
+<p>«Бичих» дарж ярь, дахин дарж зогсоо. Хугацааг доор харуулна (RTF 1-ээс бага = ярихаас хурдан).</p>
+<button id="rec">🎤 Бичих</button> <label><input type="checkbox" id="cpu"> зөвхөн CPU</label>
+<textarea id="out" rows="6"></textarea>
+<pre id="log"></pre>
+<script type="module">
+const log = (s) => (document.getElementById("log").textContent += s + "\n");
+log(`CPU threads: ${navigator.hardwareConcurrency}, WebGPU: ${navigator.gpu ? "API бий" : "байхгүй"}`);
+const cpu = document.getElementById("cpu");
+cpu.checked = localStorage.getItem("mnstt-gpu-v1") === "no";
+cpu.onchange = () => { cpu.checked ? localStorage.setItem("mnstt-gpu-v1", "no") : localStorage.removeItem("mnstt-gpu-v1"); location.reload(); };
+const stt = await import("./mnstt.js");
+let rec = null; const b = document.getElementById("rec");
+b.onclick = async () => {
+  if (rec) { b.classList.remove("on"); b.textContent = "…"; const t0 = performance.now(); const a = await rec.stop(); rec = null;
+    const d = a.length / 16000, t1 = performance.now(); const text = await stt.transcribe(a); const s = (performance.now() - t1) / 1000;
+    document.getElementById("out").value += text + "\n"; log(`${stt.used}: ${d.toFixed(1)} с яриа ${s.toFixed(1)} с-д → RTF ${(s / d).toFixed(2)}`); b.textContent = "🎤 Бичих"; return; }
+  const t = performance.now();
+  if (!(await stt.ready())) return;
+  log(`бэлэн (${stt.used}): ${((performance.now() - t) / 1000).toFixed(1)} с`);
+  rec = await stt.record(); b.classList.add("on"); b.textContent = "■ Зогсоох";
+};
+</script>
