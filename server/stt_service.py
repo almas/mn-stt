@@ -1,0 +1,27 @@
+"""Tiny STT service for the recorder's REC_STT_URL hook: POST WAV -> {"text": ...}."""
+import io, os, sys
+from pathlib import Path
+import numpy as np, soundfile as sf, librosa
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from stt.mnstt import Transcriber
+app = FastAPI()
+stt = Transcriber("ct2", device=os.environ.get("STT_DEVICE", "cuda"))
+
+@app.post("/transcribe")
+async def transcribe(req: Request):
+    body = await req.body()
+    if len(body) > 12 << 20:
+        return {"text": ""}
+    try:
+        x, sr = sf.read(io.BytesIO(body), dtype="float32", always_2d=True)
+    except Exception:
+        return JSONResponse({"text": ""}, status_code=400)
+    x = librosa.resample(x.mean(1), orig_sr=sr, target_sr=16000) if sr != 16000 else x.mean(1)
+    return {"text": stt.transcribe(x)["text"]}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=os.environ.get("STT_HOST", "127.0.0.1"), port=int(os.environ.get("STT_PORT", "7863")))
