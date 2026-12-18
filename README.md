@@ -33,8 +33,9 @@ python stt/eval_fleurs.py --n 300     # CER/WER on FLEURS
 
 ## STT service (`server/`)
 
-`server/stt_service.py` is a tiny FastAPI endpoint, `POST` a WAV → `{"text": ...}`. A voice recorder can
-use it to re-transcribe each upload, so misread sentences are caught at once. Settings: `STT_DEVICE` (`cuda`/`cpu`),
+`server/stt_service.py` is a tiny FastAPI endpoint, `POST` a WAV → `{"text": ...}`. The voice recorder in
+[mn-tts](https://github.com/almas/mn-tts) uses it (`REC_STT_URL`) to re-transcribe each upload, so misread
+sentences are caught at once. Settings: `STT_DEVICE` (`cuda`/`cpu`),
 `STT_BEAMS` (1 on a CPU is about twice as fast), `STT_HOST`, `STT_PORT`.
 `server/mnvoice-stt.user.service` runs it as a low-priority systemd user unit on CPU.
 
