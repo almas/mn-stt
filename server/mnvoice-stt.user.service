@@ -4,7 +4,7 @@ Description=STT check for the blog: recordings made in readers' browsers are com
 [Service]
 WorkingDirectory=%h/mnvoice-stt
 Environment=STT_DEVICE=cpu STT_BEAMS=1 STT_HOST=127.0.0.1 STT_PORT=7863
-ExecStart=%h/mnvoice-stt/venv/bin/python recorder/stt_service.py
+ExecStart=%h/mnvoice-stt/venv/bin/python server/stt_service.py
 # below live reading (mnvoice-tts, Nice=10): a check may wait, a listener should not
 Nice=15
 Restart=on-failure
