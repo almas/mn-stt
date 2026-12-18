@@ -7,7 +7,7 @@ Part of a set of small Mongolian voice tools:
 
 - **mn-stt** (this repo): speech recognition
 - [mn-tts](https://github.com/almas/mn-tts): text to speech, and the volunteer voice recorder that collects CC0 recordings to train it
-- [mn-voice-ocr](https://github.com/almas/mn-voice-ocr): traditional-script OCR (the original repo these were split from, with the full shared history)
+- [mn-ocr](https://github.com/almas/mn-ocr): traditional-script OCR (the original repo these were split from, formerly mn-voice-ocr, with the full shared history)
 
 | What it does | Engine | Measured |
 |---|---|---|
