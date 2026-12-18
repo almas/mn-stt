@@ -1,4 +1,4 @@
-"""Tiny STT service for the voice recorder's REC_STT_URL hook (github.com/almas/mn-tts): POST WAV -> {"text": ...}."""
+"""Tiny STT service for the voice recorder's REC_STT_URL hook: POST WAV -> {"text": ...}."""
 import io, os, sys
 from pathlib import Path
 import numpy as np, soundfile as sf, librosa
