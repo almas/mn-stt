@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from stt.mnstt import Transcriber
 app = FastAPI()
-stt = Transcriber("ct2", device=os.environ.get("STT_DEVICE", "cuda"))
+# STT_BEAMS=1 (greedy): about twice as fast on a CPU, and close enough to tell the right speech from the wrong
+stt = Transcriber("ct2", device=os.environ.get("STT_DEVICE", "cuda"), beams=int(os.environ.get("STT_BEAMS", "5")))
 
 @app.post("/transcribe")
 async def transcribe(req: Request):
