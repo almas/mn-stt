@@ -13,6 +13,8 @@ const cpu = document.getElementById("cpu");
 cpu.checked = localStorage.getItem("mnstt-gpu-v1") === "no";
 cpu.onchange = () => { cpu.checked ? localStorage.setItem("mnstt-gpu-v1", "no") : localStorage.removeItem("mnstt-gpu-v1"); location.reload(); };
 const stt = await import("./mnstt.js");
+const p = await stt.probe();
+log(`сонголт: ${p.device} → ${p.model} (${Math.round(p.bytes / 1e6)} МБ, ${p.downloaded ? "татагдсан" : "татагдаагүй"})`);
 let rec = null; const b = document.getElementById("rec");
 b.onclick = async () => {
   if (rec) { b.classList.remove("on"); b.textContent = "…"; const t0 = performance.now(); const a = await rec.stop(); rec = null;

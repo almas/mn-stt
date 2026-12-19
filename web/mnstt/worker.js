@@ -1,4 +1,4 @@
-// Speech recognition worker: Whisper (mn-whisper-base, ONNX) with transformers.js. Audio in: 16 kHz mono.
+// Speech recognition worker: Whisper (mn-whisper-base or mn-whisper-small, ONNX) with transformers.js. Audio in: 16 kHz mono.
 import { pipeline, env } from "@huggingface/transformers";
 
 let asr = null;

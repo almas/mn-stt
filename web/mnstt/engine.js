@@ -1,77 +1,94 @@
-// Mongolian speech-to-text in the browser: Whisper (mn-whisper-base, fine-tuned on Common Voice CC0 and
-// FLEURS CC-BY-4.0; https://github.com/almas/mn-whisper-small) with transformers.js. The voice never leaves
-// the device. The model (~68 MB) is downloaded once, after a question, and kept in Cache Storage.
+// Mongolian speech-to-text in the browser: Whisper (fine-tuned on Common Voice CC0 and FLEURS CC-BY-4.0;
+// https://github.com/almas/mn-whisper-small) with transformers.js. The voice never leaves the device.
+// Two models, chosen from what the device can do: mn-whisper-small (~225 MB) where WebGPU works — the best
+// in-browser weights — and mn-whisper-base (~75 MB) otherwise, on the CPU. probe() tells which one would be
+// used without loading anything. A model is downloaded once, after a question, and kept in Cache Storage.
 //
 //   const stt = await import("https://www.blogmn.net/voice/tts/stt/mnstt.js");
+//   const { device, model, downloaded } = await stt.probe();   // optional, no download
 //   if (!(await stt.ready())) return;          // asks before the first download, shows progress
 //   const rec = await stt.record({ onLevel }); // microphone; rec.stop() -> 16 kHz audio
 //   const text = await stt.transcribe(await rec.stop());
 //
 // Code: MIT.
 
-const BASE = new URL("../s1/", import.meta.url).href, ORT = BASE + "ort/";
-const MODEL = "mn-whisper-base";
-// encoder 4-bit + decoder 8-bit: about as accurate as full precision (CER 16.0 vs 15.2) at 68 MB
+const ROOT = new URL("../", import.meta.url).href, ORT = ROOT + "r1/ort/";
+const MODELS = typeof __MODELS__ === "object" ? __MODELS__ : {}; // id -> { ver, files, bytes }, written by build.mjs
+// encoder 4-bit + decoder 8-bit: about as accurate as full precision (CER 12.8 vs 12.1 for small, 16.4 vs 15.2 for base)
 const DTYPE = { encoder_model: "q4", decoder_model_merged: "q8" };
-const FILES = typeof __FILES__ === "object" ? __FILES__ : {}; // file -> size, written by build.mjs
-const TOTAL = Object.values(FILES).reduce((a, b) => a + b, 0) || 72e6;
-const GPU_KEY = "mnstt-gpu-v1"; // "no": WebGPU failed here
+const GPU_KEY = "mnstt-gpu-v1"; // "no": WebGPU failed here (or was too slow)
 const CACHE = "transformers-cache";
 
 // ---------- model ----------
-let loading = null, worker = null, n = 0;
+let loading = null, worker = null, n = 0, bytes = 0;
 const waits = new Map();
 let onProg = null;
+export let used = ""; // the backend the last load ended up using: "webgpu" or "wasm"
+
 function call(msg, transfer) {
   const id = ++n;
   return new Promise((resolve, reject) => { waits.set(id, { resolve, reject }); worker.postMessage({ ...msg, id }, transfer || []); });
 }
-async function device() {
-  try { if (localStorage.getItem(GPU_KEY) !== "no" && navigator.gpu && (await navigator.gpu.requestAdapter())) return "webgpu"; } catch {}
-  return "wasm";
+async function hasGPU() {
+  try { return localStorage.getItem(GPU_KEY) !== "no" && !!navigator.gpu && !!(await navigator.gpu.requestAdapter()); } catch { return false; }
 }
-function start(dev) {
+async function device() { return (await hasGPU()) ? "webgpu" : "wasm"; }
+// the small model only where the GPU makes it quick enough; without WebGPU the CPU runs base
+const pickModel = (dev) => (dev === "webgpu" ? "mn-whisper-small" : "mn-whisper-base");
+function start(dev, model) {
+  const m = MODELS[model] || { ver: "s1" };
+  bytes = m.bytes || 0;
   worker?.terminate();
   // the worker is bundled into this file: a worker must be same-origin, and a blob URL is
   worker = new Worker(URL.createObjectURL(new Blob([__WORKER_SRC__], { type: "text/javascript" })), { type: "module" });
   const got = {};
   worker.onmessage = ({ data }) => {
-    if (data.progress) { got[data.progress.file] = data.progress.loaded; onProg?.(Object.values(got).reduce((a, b) => a + b, 0), TOTAL); return; }
+    if (data.progress) { got[data.progress.file] = data.progress.loaded; onProg?.(Object.values(got).reduce((a, b) => a + b, 0), bytes || 72e6); return; }
     const p = waits.get(data.id); if (!p) return; waits.delete(data.id);
     data.error ? p.reject(new Error(data.error)) : p.resolve(data);
   };
   worker.onerror = (e) => { for (const p of waits.values()) p.reject(new Error(e.message || "worker")); waits.clear(); };
-  return call({ init: true, host: BASE, ort: ORT, model: MODEL, device: dev, dtype: DTYPE });
+  return call({ init: true, host: ROOT + m.ver + "/", ort: ORT, model, device: dev, dtype: DTYPE });
 }
-export let used = "";
-export function load(onProgress) {
+export function load(onProgress, want) {
   onProg = onProgress;
   loading ??= (async () => {
-    let dev = await device();
-    try { await start(dev); }
+    let dev = await device(), model = want || pickModel(dev);
+    try { await start(dev, model); }
     catch (e) {
       if (dev !== "webgpu") throw e;
       console.warn("mnstt: WebGPU off for this browser:", e?.message || e);
       try { localStorage.setItem(GPU_KEY, "no"); } catch {}
-      await start(dev = "wasm");
+      dev = "wasm"; model = pickModel(dev);
+      await start(dev, model);
     }
     used = dev;
   })();
   loading.catch(() => { loading = null; });
   return loading;
 }
-export async function isDownloaded() {
+export async function isDownloaded(model) {
+  model ||= pickModel(await device());
+  const m = MODELS[model];
+  if (!m) return false;
   try {
-    const c = await caches.open(CACHE), f = Object.keys(FILES);
-    for (const k of f.length ? f : ["onnx/encoder_model_q4.onnx"]) if (!(await c.match(`${BASE}${MODEL}/${k}`))) return false;
+    const c = await caches.open(CACHE), f = Object.keys(m.files || {});
+    for (const k of f.length ? f : ["onnx/encoder_model_q4.onnx"]) if (!(await c.match(`${ROOT}${m.ver}/${model}/${k}`))) return false;
     return true;
   } catch { return false; }
 }
 
+/** What this device would use, without loading anything: the backend, the model, its size and whether it is stored. */
+export async function probe() {
+  const dev = await device(), model = pickModel(dev);
+  return { device: dev, model, downloaded: await isDownloaded(model), bytes: MODELS[model]?.bytes || 0 };
+}
+
 /** Ready to transcribe: asks before the first download (popup with progress). false: the reader said no. */
 export async function ready() {
-  if (loading || (await isDownloaded())) { await load(); return true; }
-  const d = popup();
+  const model = pickModel(await device());
+  if (loading || (await isDownloaded(model))) { await load(); return true; }
+  const d = popup(model, MODELS[model]?.bytes || 72e6);
   const ok = await d.ask();
   if (!ok) return false;
   try { await load((g, t) => d.progress(g, t)); d.close(); return true; }
@@ -125,7 +142,7 @@ async function to16k(bytes) {
 }
 
 // ---------- popup ----------
-function popup() {
+function popup(model, total) {
   if (!document.getElementById("mnstt-css")) {
     const st = document.createElement("style"); st.id = "mnstt-css";
     st.textContent = `.mnstt-dlg{border:0;border-radius:14px;padding:20px 22px;max-width:min(92vw,380px);font:15px/1.45 system-ui,sans-serif;color:#222;background:#fff;box-shadow:0 10px 40px #0004}
@@ -136,8 +153,8 @@ function popup() {
     document.head.append(st);
   }
   const d = document.createElement("dialog"); d.className = "mnstt-dlg";
-  const mb = Math.round(TOTAL / 1e6);
-  d.innerHTML = `<h3>Яриаг бичвэр болгох</h3><p>Анх удаа ашиглахад хэл таних загвар (${mb} МБ) татна. Дараа нь энэ төхөөрөмжид хадгалагдана. Таны дуу хоолой хаашаа ч илгээгдэхгүй.</p>
+  const mb = Math.round(total / 1e6);
+  d.innerHTML = `<h3>Яриаг бичвэр болгох</h3><p>Анх удаа ашиглахад хэл таних загвар (${model}, ${mb} МБ) татна. Дараа нь энэ төхөөрөмжид хадгалагдана. Таны дуу хоолой хаашаа ч илгээгдэхгүй.</p>
 <div class="bar" hidden><i></i></div><div class="mb"></div><div class="row"><button type="button" class="no">Болих</button><button type="button" class="go">Татах</button></div>`;
   document.body.append(d); d.showModal();
   let shown = 0;

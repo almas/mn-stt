@@ -41,10 +41,13 @@ sentences are caught at once. Settings: `STT_DEVICE` (`cuda`/`cpu`),
 
 ## STT in the browser (`web/mnstt/`)
 
-A smaller Whisper model runs on the visitor's device with transformers.js (WebGPU when
-available, WASM otherwise). The voice never leaves the device; the model (~68 MB) is downloaded
-once, after asking, and kept in Cache Storage. See the comment at the top of `web/mnstt/engine.js`
-for the API; `web/mnstt/test.html` is a test page.
+Whisper runs on the visitor's device with transformers.js. Two weights, picked from what the device
+can do: `mn-whisper-small` (~225 MB) where WebGPU works, `mn-whisper-base` (~75 MB) on the CPU;
+`probe()` reports the choice without downloading anything. The voice never leaves the device; a model
+is downloaded once, after asking, and kept in Cache Storage. `npm run build` writes `dist/` (the loader,
+the engine, both models under `s1/` and `s2/`, and a shared `r1/ort/` runtime), served under
+`/voice/tts/stt/`. See the comment at the top of `web/mnstt/engine.js` for the API;
+`web/mnstt/test.html` is a test page.
 
 ## Known limits
 
