@@ -84,9 +84,11 @@ class Transcriber:
             import ctranslate2
             from transformers import WhisperProcessor
             self.proc = WhisperProcessor.from_pretrained(HF_MODEL)
+            threads = int(os.environ.get("STT_THREADS", "4"))
             self.model = ctranslate2.models.Whisper(
                 CT2_MODEL, device=device,
-                compute_type="int8_float16" if device == "cuda" else "int8")
+                compute_type="int8_float16" if device == "cuda" else "int8",
+                intra_threads=threads, inter_threads=1)
             import json
             g = json.load(open(Path(HF_MODEL) / "generation_config.json"))
             # BuzzASR replaced the tokenizer, so token ids differ from stock Whisper
